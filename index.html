@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ufficio del team</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eeef);--soft:light-dark(#5b6168,#9aa6a9);--teal:light-dark(#0b5d63,#5cc3c9);--rule:light-dark(#d9dee0,#26383a);--card:light-dark(#ffffff,#111b1d);--hi:light-dark(#e2f1f1,#173033);--sky:light-dark(#dcebec,#0f1b1d);--live:#1f9d55}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);height:100%}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);height:auto}}
+#stage{position:relative;min-height:420px;background:var(--sky)}
+@media(max-width:820px){#stage{height:58vh}}
+#cv{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:3px}
+.lb .nm{font-size:12px;font-weight:600;padding:2px 7px;border-radius:10px;background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0003;white-space:nowrap}
+.lb.busy .nm{background:var(--live);color:#fff}
+.lb.sel .nm{outline:2px solid var(--teal)}
+.lb .bub{font-size:12px;max-width:200px;padding:4px 8px;border-radius:8px;background:var(--card);color:var(--ink);box-shadow:0 2px 6px #0003;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none}
+.lb.busy .bub{display:block}
+.hud{position:absolute;left:10px;top:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+.hud>*{pointer-events:auto}
+.pill{background:var(--card);border-radius:20px;padding:6px 12px;font-size:13px;font-weight:600;box-shadow:0 1px 3px #0002;display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;background:#999}
+.dot.on{background:var(--live);box-shadow:0 0 0 0 #1f9d5580;animation:p 1.6s infinite}
+@keyframes p{70%{box-shadow:0 0 0 8px #1f9d5500}}
+@media(prefers-reduced-motion:reduce){.dot.on{animation:none}}
+#meetpill{display:none;background:var(--teal);color:var(--bg)}
+button{font:inherit;font-weight:600;min-height:36px;padding:0 12px;border-radius:8px;border:1.5px solid var(--teal);background:var(--card);color:var(--teal);cursor:pointer}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+aside{border-left:1px solid var(--rule);display:flex;flex-direction:column;overflow:auto;max-height:100%}
+@media(max-width:820px){aside{border-left:0;border-top:1px solid var(--rule)}}
+section{padding:14px 16px;border-bottom:1px solid var(--rule)}
+h2{font-size:16px;margin:0 0 8px}
+h3{font-size:14px;margin:12px 0 6px}
+.soft{color:var(--soft);font-size:13px}
+#feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto}
+#feed li{display:grid;grid-template-columns:62px 1fr;gap:8px;font-size:13px}
+#feed time{color:var(--soft);font-variant-numeric:tabular-nums}
+#feed b{font-weight:600}
+#who{display:flex;flex-wrap:wrap;gap:6px}
+#who button{min-height:32px;font-size:12px;font-weight:500;color:var(--ink);border-color:var(--rule)}
+#who button.busy{border-color:var(--live);color:var(--live)}
+#who button[aria-pressed=true]{background:var(--hi)}
+pre{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.45;margin:0;max-height:220px;overflow:auto;background:var(--hi);padding:8px;border-radius:6px}
+ul.tasks{margin:0;padding-left:18px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="stage"><canvas id="cv" aria-label="Ufficio 3D in diretta: clicca un personaggio"></canvas><div id="labels"></div>
+    <div class="hud"><span class="pill"><span class="dot" id="dot"></span><span id="status">Mi collego…</span></span><span class="pill" id="meetpill">Riunione in corso</span><button type="button" id="viewbtn">Vista dall'alto</button><button type="button" id="keybtn">Chiave</button></div>
+  </div>
+  <aside>
+    <section id="keybox" hidden><h2>Collega il tuo repo</h2>
+      <p class="soft">Incolla la chiave di sola lettura di GitHub. Resta salvata solo su questo dispositivo.</p>
+      <form id="keyform"><label for="keyin" class="soft">Chiave GitHub</label><br>
+      <input id="keyin" type="password" autocomplete="off" style="width:100%;font:inherit;padding:6px;margin:4px 0 8px;border:1px solid var(--rule);border-radius:6px;background:var(--card);color:var(--ink)">
+      <button type="submit">Salva e collegati</button></form>
+      <p class="soft" id="keymsg"></p></section>
+    <section><h2>Chi sta lavorando</h2><div id="who"></div><p class="soft" id="whohint">Verde = sta lavorando adesso. Clicca un nome o un personaggio.</p></section>
+    <section id="detail" hidden><h2 id="dname"></h2><p id="dnow" class="soft"></p><h3>Ultime azioni</h3><ul class="tasks" id="dacts"></ul><h3>Pareri salvati</h3><pre id="dpareri"></pre></section>
+    <section><h2>Attività in diretta</h2><ul id="feed"><li class="soft">Ancora nessuna attività. Appena un agente lavora, la vedi qui.</li></ul></section>
+    <section><h2>I tuoi compiti</h2><ul class="tasks" id="mytasks"><li class="soft">Caricamento…</li></ul></section>
+  </aside>
+</div>
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script type="module">
+const T=window.THREE;
+const $=id=>document.getElementById(id);
+const NAMES={'presidente':'Presidente','strategia-brand':'Strategia','marketing-organico':'Marketing','prodotto-fornitori':'Prodotto','legale-conformita':'Legale','finanza-fisco':'Finanza','ricercatore-web':'Ricercatore','copywriter':'Copywriter','sceneggiatore-video':'Video','analista-numeri':'Analista','redattore-documenti':'Redattore','scout-fornitori':'Scout','agente':'Agente'};
+const BOARD=['strategia-brand','marketing-organico','prodotto-fornitori','legale-conformita','finanza-fisco'];
+const stage=$('stage'),cv=$('cv'),lab=$('labels');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+// ---------- scena ----------
+const R=new T.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const S=new T.Scene();S.background=new T.Color(dark?0x0f1b1d:0xdcebec);
+const cam=new T.PerspectiveCamera(38,1,.1,200);cam.position.set(0,21,22);
+const ctl=new T.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.maxPolarAngle=1.25;ctl.minDistance=10;ctl.maxDistance=55;ctl.enablePan=false;
+S.add(new T.HemisphereLight(dark?0x8fb7bb:0xffffff,dark?0x10181a:0xb9c7c4,dark?.55:.75));
+const sun=new T.DirectionalLight(0xffffff,dark?.55:.8);sun.position.set(-12,24,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-22,right:22,top:18,bottom:-18});S.add(sun);
+const M=c=>new T.MeshStandardMaterial({color:c,roughness:.85});
+const box=(w,h,d,c,x,y,z,par)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;(par||S).add(m);return m};
+const cyl=(r1,r2,h,c,x,y,z,par)=>{const m=new T.Mesh(new T.CylinderGeometry(r1,r2,h,18),M(c));m.position.set(x,y,z);m.castShadow=true;(par||S).add(m);return m};
+box(32,.4,22,dark?0x1d2b2d:0xf4f1ea,0,-.2,0);
+const ROOMS=[{id:'strategia-brand',x:-10,z:-6.5,c:0xcfe3e4},{id:'presidente',x:0,z:-6.5,c:0xd8e6d2},{id:'marketing-organico',x:10,z:-6.5,c:0xf2dcd6},{id:'prodotto-fornitori',x:-10,z:.5,c:0xe9e1cc},{id:'sala',x:0,z:.5,c:0xe4e4ec},{id:'legale-conformita',x:10,z:.5,c:0xdcd9ea},{id:'finanza-fisco',x:-10,z:7.5,c:0xd6e6dc},{id:'open',x:5,z:7.5,w:19,c:0xe9eef0}];
+const wallC=dark?0x3f8e93:0x0b5d63,pick=[];
+ROOMS.forEach(r=>{const w=r.w||9,d=6;r.w=w;r.d=d;
+  box(w,.06,d,dark?new T.Color(r.c).multiplyScalar(.35).getHex():r.c,r.x,.03,r.z);
+  box(w,1.3,.15,wallC,r.x,.65,r.z-d/2);box(.15,1.3,d*.45,wallC,r.x-w/2,.65,r.z-d*.275);box(.15,1.3,d*.45,wallC,r.x+w/2,.65,r.z-d*.275);
+  box(.15,.5,d*.55,wallC,r.x-w/2,.25,r.z+d*.225);box(.15,.5,d*.55,wallC,r.x+w/2,.25,r.z+d*.225)});
+const deskC=dark?0x8a6e52:0xb98d63,darkC=0x2b3133;
+function desk(x,z){const g=new T.Group();g.position.set(x,0,z);S.add(g);
+  box(2.2,.1,1.1,deskC,0,.9,0,g);[[-1,-.45],[1,-.45],[-1,.45],[1,.45]].forEach(([a,b])=>box(.08,.9,.08,darkC,a,.45,b,g));
+  box(.9,.55,.06,darkC,0,1.25,-.35,g);const scr=new T.Mesh(new T.BoxGeometry(.8,.45,.02),new T.MeshStandardMaterial({color:0x2a3436,emissive:0x000000}));scr.position.set(0,1.25,-.31);g.add(scr);box(.12,.2,.12,darkC,0,1,-.35,g);
+  box(.8,.08,.8,0x3c4a4c,0,.55,.95,g);box(.8,.8,.08,0x3c4a4c,0,.95,1.33,g);return{x,z,scr}}
+function plant(x,z){cyl(.3,.24,.5,0xc9b8a0,x,.25,z);const l=new T.Mesh(new T.SphereGeometry(.5,12,10),M(0x4f8a55));l.position.set(x,.95,z);l.castShadow=true;S.add(l)}
+const DESK={};
+ROOMS.forEach(r=>{if(r.id==='sala'||r.id==='open')return;DESK[r.id]=desk(r.x,r.z-1.2);plant(r.x+r.w/2-.7,r.z-r.d/2+.7)});
+cyl(2.2,2.2,.12,deskC,0,.9,.5);cyl(.25,.4,.9,darkC,0,.45,.5);
+for(let i=0;i<6;i++){const a=i/6*Math.PI*2;box(.6,.08,.6,0x3c4a4c,Math.cos(a)*3,.55,.5+Math.sin(a)*3)}
+plant(-3.7,-1.8);plant(3.7,-1.8);plant(13.9,9.6);
+const EXEC=['ricercatore-web','copywriter','sceneggiatore-video','analista-numeri','redattore-documenti','scout-fornitori'];
+const OD=[[-1.5,6.4],[3,6.4],[7.5,6.4],[12,6.4],[-1.5,9.2],[3,9.2]];
+EXEC.forEach((id,i)=>{DESK[id]=desk(OD[i][0],OD[i][1]-.6)});
+const PEOPLE=[['presidente',0x1f3b57,0x2b2b2b],['strategia-brand',0x0b5d63,0x5a3b25],['marketing-organico',0xd0574a,0xe0b04a],['prodotto-fornitori',0xb98a2e,0x2b2b2b],['legale-conformita',0x3d3a6e,0x7a4b2a],['finanza-fisco',0x2f7a4a,0x3a2a1e],['ricercatore-web',0x5a8fc7,0x2b2b2b],['copywriter',0xc26a9b,0x8a5a2b],['sceneggiatore-video',0xe08a3c,0x222222],['analista-numeri',0x6c7a86,0x4a3522],['redattore-documenti',0x8c6bb5,0xc9a15a],['scout-fornitori',0x4b9e8c,0x2b2b2b]];
+const skin=[0xf1c9a5,0xd9a47c,0xa8714f,0xf3d2b8,0xc68a62,0x8d5b3d];
+const C={};
+PEOPLE.forEach(([id,shirt,hair],i)=>{
+  const room=ROOMS.find(r=>r.id===id)||ROOMS.find(r=>r.id==='open');const g=new T.Group();
+  const legL=box(.18,.6,.18,0x2a2f3a,-.12,.3,0,g),legR=box(.18,.6,.18,0x2a2f3a,.12,.3,0,g);cyl(.28,.32,.75,shirt,0,.98,0,g);
+  const armL=box(.12,.55,.12,shirt,-.38,1,0,g),armR=box(.12,.55,.12,shirt,.38,1,0,g);
+  const head=new T.Mesh(new T.SphereGeometry(.26,16,14),M(skin[i%skin.length]));head.position.y=1.62;head.castShadow=true;g.add(head);
+  const h=new T.Mesh(new T.SphereGeometry(.275,16,10,0,Math.PI*2,0,Math.PI/2),M(hair));h.position.y=1.66;g.add(h);
+  const ring=new T.Mesh(new T.RingGeometry(.45,.6,28),new T.MeshBasicMaterial({color:0x5cc3c9,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.07;ring.visible=false;g.add(ring);
+  g.traverse(o=>{if(o.isMesh){o.userData.id=id;pick.push(o)}});
+  const d=DESK[id];const seat={x:d.x,z:d.z+.95};
+  g.position.set(seat.x+(Math.random()-.5),0,seat.z+.4);S.add(g);
+  const el=document.createElement('div');el.className='lb';el.innerHTML='<span class="nm"></span><span class="bub"></span>';el.firstChild.textContent=NAMES[id];lab.appendChild(el);
+  C[id]={id,g,legL,legR,armL,armR,ring,el,room,seat,desk:d,t:{x:g.position.x,z:g.position.z},wait:Math.random()*3,ph:Math.random()*6,busyUntil:0,now:'',acts:[]};
+});
+// raggi di chiamata tra agenti
+const beams=[];
+function beam(a,b){const A=C[a],B=C[b];if(!A||!B)return;const mat=new T.LineBasicMaterial({color:0x1f9d55,transparent:true,opacity:1});const geo=new T.BufferGeometry();const line=new T.Line(geo,mat);S.add(line);beams.push({line,A,B,born:performance.now()})}
+// ---------- stato e regole ----------
+let meeting=false,selected=null;
+const isBusy=c=>c.busyUntil>Date.now();
+function target(c){
+  if(meeting&&(c.id==='presidente'||BOARD.includes(c.id))&&isBusy(c)){const k=['presidente',...BOARD].indexOf(c.id);const a=k/6*Math.PI*2;return{x:Math.cos(a)*2.6,z:.5+Math.sin(a)*2.6}}
+  if(isBusy(c))return{x:c.seat.x,z:c.seat.z-.15};
+  const r=c.room,w=r.w/2-1,d=r.d/2-1;
+  if(Math.random()<.4)return{x:c.seat.x,z:c.seat.z};
+  return{x:r.x+(Math.random()*2-1)*w,z:r.z+(Math.random()*2-1)*d+.3};
+}
+function fmt(ts){const d=new Date((ts||Date.now()/1000)*1000);return d.toLocaleTimeString('it-IT')}
+const feedEl=$('feed');let feedEmpty=true;
+function apply(ev){
+  const c=C[ev.who];const now=Date.now();
+  // eventi dal cloud arrivano in ritardo: il personaggio resta al lavoro in base all'ora vera dell'azione
+  const old=ev.remoto&&ev.ts*1000<now-120000;
+  const busy=ev.remoto?Math.max(now,ev.ts*1000+45000):now+15000;
+  if(c){
+    if(old){c.now=ev.text||c.now}
+    else if(ev.kind==='pausa'||ev.kind==='fine'){c.busyUntil=Math.min(c.busyUntil||0,now+4000)||now+4000}
+    else{c.busyUntil=busy;c.now=ev.text||''}
+    c.el.querySelector('.bub').textContent=c.now;
+    c.acts.unshift(fmt(ev.ts)+' '+(ev.text||ev.kind));c.acts.length=Math.min(c.acts.length,12);
+    c.wait=0;c.t=target(c);
+    if(ev.target&&C[ev.target]&&!old){const t=C[ev.target];t.busyUntil=busy;t.now='chiamato da '+NAMES[ev.who];t.el.querySelector('.bub').textContent=t.now;t.wait=0;t.t=target(t);beam(ev.who,ev.target)}
+  }
+  if(feedEmpty){feedEl.textContent='';feedEmpty=false}
+  const li=document.createElement('li');const tm=document.createElement('time');tm.textContent=fmt(ev.ts);const sp=document.createElement('span');const b=document.createElement('b');b.textContent=(NAMES[ev.who]||ev.who)+': ';sp.append(b,document.createTextNode(ev.text||ev.kind||''));li.append(tm,sp);feedEl.prepend(li);
+  while(feedEl.children.length>80)feedEl.lastChild.remove();
+  if(selected===ev.who||selected===ev.target)showDetail(selected);
+}
+function refreshBusy(){
+  const busyBoard=BOARD.filter(id=>isBusy(C[id])).length;
+  const m=isBusy(C.presidente)&&busyBoard>=2;
+  if(m!==meeting){meeting=m;Object.values(C).forEach(c=>{c.wait=0;c.t=target(c)})}
+  $('meetpill').style.display=meeting?'flex':'none';
+  Object.values(C).forEach(c=>{const b=isBusy(c);c.el.classList.toggle('busy',b);c.desk.scr.material.emissive.setHex(b?0x1f9d55:0x000000);c.desk.scr.material.emissiveIntensity=b?.6:0});
+  document.querySelectorAll('#who button').forEach(btn=>btn.classList.toggle('busy',isBusy(C[btn.dataset.id])));
+}
+// ---------- pannello ----------
+$('who').innerHTML=PEOPLE.map(([id])=>'<button type="button" data-id="'+id+'">'+NAMES[id]+'</button>').join('');
+let sede=null;
+function showDetail(id){
+  selected=id;const c=C[id];if(!c)return;
+  Object.values(C).forEach(x=>{x.ring.visible=x.id===id;x.el.classList.toggle('sel',x.id===id)});
+  document.querySelectorAll('#who button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
+  $('detail').hidden=false;$('dname').textContent=NAMES[id];
+  $('dnow').textContent=isBusy(c)?'Adesso: '+c.now:'In pausa';
+  const ul=$('dacts');ul.textContent='';(c.acts.length?c.acts:['Nessuna azione da quando hai aperto l\'ufficio']).forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.appendChild(li)});
+  $('dpareri').textContent=(sede&&sede.pareri&&sede.pareri[id]||'Nessun parere salvato.').replace(/^#.*\n?/,'').trim()||'Nessun parere salvato.';
+}
+$('who').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showDetail(b.dataset.id)});
+function tasks(md){
+  const lines=(md||'').split('\n');const i=lines.findIndex(l=>/^#+\s/.test(l)&&/mattia/i.test(l));const ul=$('mytasks');ul.textContent='';
+  if(i<0){ul.innerHTML='<li class="soft">Nessun compito trovato.</li>';return}
+  const rows=[];for(let j=i+1;j<lines.length&&!/^#+\s/.test(lines[j]);j++){const l=lines[j].trim();if(l.startsWith('|')&&!/^\|\s*-/.test(l)){rows.push(l.replace(/^\||\|$/g,'').split('|').map(s=>s.trim()))}}
+  const body=rows.slice(1).filter(r=>r[0]);
+  if(!body.length){ul.innerHTML='<li class="soft">Nessun compito per te adesso.</li>';return}
+  body.forEach(r=>{const li=document.createElement('li');li.textContent=r[0]+(r[3]?' (entro: '+r[3]+')':'');ul.appendChild(li)});
+}
+// ---------- click nella scena e vista ----------
+const ray=new T.Raycaster(),mv=new T.Vector2();let down=null;
+cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;const b=cv.getBoundingClientRect();mv.set((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1);ray.setFromCamera(mv,cam);const hit=ray.intersectObjects(pick,false)[0];if(hit)showDetail(hit.object.userData.id)});
+let topView=false;$('viewbtn').addEventListener('click',e=>{topView=!topView;cam.position.set(0,topView?38:21,topView?.01:22);ctl.target.set(0,0,0);e.target.textContent=topView?'Vista prospettica':'Vista dall\'alto'});
+function size(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(stage);size();
+// ---------- animazione ----------
+const clock=new T.Clock(),v=new T.Vector3();
+function loop(){
+  const dt=Math.min(clock.getDelta(),.05),tt=clock.elapsedTime;
+  Object.values(C).forEach(c=>{const p=c.g.position;const dx=c.t.x-p.x,dz=c.t.z-p.z,dist=Math.hypot(dx,dz);let walking=false;
+    if(dist>.08){const sp=(still?6:1.6)*dt;p.x+=dx/dist*Math.min(sp,dist);p.z+=dz/dist*Math.min(sp,dist);const a=Math.atan2(dx,dz);c.g.rotation.y+=((a-c.g.rotation.y+Math.PI*3)%(Math.PI*2)-Math.PI)*.15;walking=true}
+    else{if(isBusy(c)&&!meeting){c.g.rotation.y+=((Math.PI-c.g.rotation.y+Math.PI*3)%(Math.PI*2)-Math.PI)*.15}
+      c.wait-=dt;if(c.wait<=0){c.wait=isBusy(c)?1.5:3+Math.random()*5;c.t=target(c)}}
+    const s=walking&&!still?Math.sin(tt*9+c.ph)*.55:0;c.legL.rotation.x=s;c.legR.rotation.x=-s;
+    const typing=!walking&&isBusy(c)&&!still?Math.sin(tt*14+c.ph)*.25-.9:0;c.armL.rotation.x=walking?-s*.8:typing;c.armR.rotation.x=walking?s*.8:(typing?-.9-Math.sin(tt*14+c.ph)*.25:0);
+    c.g.position.y=walking&&!still?Math.abs(Math.sin(tt*9+c.ph))*.05:0;
+    v.set(p.x,2.1,p.z).project(cam);const w=stage.clientWidth,h=stage.clientHeight;c.el.style.left=((v.x+1)/2*w)+'px';c.el.style.top=((1-v.y)/2*h)+'px';c.el.style.display=v.z<1?'':'none';
+  });
+  const nowp=performance.now();
+  for(let i=beams.length-1;i>=0;i--){const b=beams[i];const age=(nowp-b.born)/2500;if(age>=1){S.remove(b.line);b.line.geometry.dispose();beams.splice(i,1);continue}
+    const a=b.A.g.position,c=b.B.g.position;const mid=new T.Vector3((a.x+c.x)/2,4,(a.z+c.z)/2);const curve=new T.QuadraticBezierCurve3(new T.Vector3(a.x,1.8,a.z),mid,new T.Vector3(c.x,1.8,c.z));b.line.geometry.setFromPoints(curve.getPoints(24));b.line.material.opacity=1-age}
+  ctl.update();R.render(S,cam);requestAnimationFrame(loop);
+}
+loop();
+setInterval(refreshBusy,500);
+// ---------- collegamento a GitHub (ramo ufficio-live del repo privato) ----------
+const status=t=>{$('status').textContent=t};
+const REPO='mattia05milan-cyber/azienda-gioielli',BRANCH='ufficio-live';
+const AG=Object.keys(NAMES).filter(a=>a!=='agente');
+let lastEvent=0,lastTs=0,demoTimer=null;
+const seenSet=new Set();
+function key(){try{return localStorage.getItem('ufficio_chiave')||''}catch(e){return ''}}
+async function gh(path){
+  const r=await fetch('https://api.github.com/repos/'+REPO+'/contents/'+path+'?ref='+BRANCH,{cache:'no-store',headers:{'Authorization':'Bearer '+key(),'Accept':'application/vnd.github.raw+json'}});
+  if(r.status===404)return null;
+  if(r.status===401||r.status===403){const e=new Error('chiave');e.code=r.status;throw e}
+  if(!r.ok)throw new Error('rete '+r.status);
+  return r.text();
+}
+function digest(line){
+  let o;try{o=JSON.parse(line)}catch(e){return null}
+  const p=o.p||{};if(o.ev!=='Segna')return null;
+  const chi=String(p.chi||'').toLowerCase().trim();if(!AG.includes(chi))return null;
+  const kinds={inizia:'inizia',chiama:'chiama',lavora:'scrive',fine:'fine'};
+  const t=String(p.testo||p.tipo||'').slice(0,90);
+  const ev={ts:o.ts,who:chi,kind:kinds[p.tipo]||'scrive',text:t,remoto:true};
+  const col=String(p.collega||'').toLowerCase().trim();if(p.tipo==='chiama'&&AG.includes(col))ev.target=col;
+  return ev;
+}
+async function loadSede(){
+  const s={stato:'',compiti:'',decisioni:'',pareri:{}};
+  const files=['stato.md','compiti.md','decisioni.md'];
+  await Promise.all(files.map(async f=>{const t=await gh('sede/'+f).catch(()=>null);if(t)s[f.replace('.md','')]=t.slice(0,60000)}));
+  await Promise.all(AG.map(async a=>{const t=await gh('sede/reparti/'+a+'/pareri.md').catch(()=>null);if(t)s.pareri[a]=t.slice(0,60000)}));
+  sede=s;tasks(s.compiti);if(selected)showDetail(selected);
+}
+let polls=0;
+async function poll(){
+  if(!key()){askKey();return}
+  try{
+    const txt=await gh('diretta.jsonl');
+    if(demoTimer){clearInterval(demoTimer);demoTimer=null;feedEl.textContent='';feedEmpty=true;Object.values(C).forEach(c=>{c.busyUntil=0;c.acts=[];c.now=''})}
+    if(txt==null){status('In attesa: il team non ha ancora lavorato nel cloud');$('dot').classList.remove('on')}
+    else{
+      for(const l of txt.split('\n')){const k=l.trim();if(!k||seenSet.has(k))continue;seenSet.add(k);const e=digest(k);if(e){apply(e);lastTs=Math.max(lastTs,e.ts||0);lastEvent=Date.now()}}
+      const live=lastTs&&Date.now()/1000-lastTs<90;$('dot').classList.toggle('on',!!live);
+      status((live?'In diretta: il team sta lavorando':'Collegato: nessuno sta lavorando ora')+' (circa 30 secondi di ritardo)');
+    }
+    if(polls++%4===0)loadSede();
+  }catch(e){
+    $('dot').classList.remove('on');
+    if(e.code){status('La chiave non funziona: inseriscila di nuovo');askKey('GitHub ha rifiutato la chiave. Controlla che dia accesso in lettura ai Contents del repo azienda-gioielli.');return}
+    status('Collegamento perso, riprovo…');
+  }
+  setTimeout(poll,15000);
+}
+function askKey(msg){$('keybox').hidden=false;$('keymsg').textContent=msg||'';if(!demoTimer)demo()}
+$('keybtn').addEventListener('click',()=>{$('keybox').hidden=!$('keybox').hidden});
+$('keyform').addEventListener('submit',ev=>{ev.preventDefault();const v=$('keyin').value.trim();if(!v)return;try{localStorage.setItem('ufficio_chiave',v)}catch(e){}$('keyin').value='';$('keybox').hidden=true;status('Mi collego…');poll()});
+function demo(){
+  status('Modalità prova: inserisci la chiave per vedere il team vero');
+  tasks('## Compiti di Mattia\n| Cosa | Perché | Come | Entro |\n| --- | --- | --- | --- |\n| Esempio: ordinare 3 campioni | | | venerdì |');
+  const script=[['presidente','legge','legge stato.md'],['presidente','chiama','chiama legale-conformita','legale-conformita'],['legale-conformita','web','cerca sul web: regole nichel gioielli UE'],['presidente','chiama','chiama finanza-fisco','finanza-fisco'],['finanza-fisco','legge','legge compiti.md'],['marketing-organico','scrive','scrive idee-video.md'],['legale-conformita','chiama','chiama ricercatore-web','ricercatore-web'],['ricercatore-web','web','naviga sul web'],['presidente','scrive','scrive riunioni/verbale.md']];
+  let i=0;demoTimer=setInterval(()=>{const [who,kind,text,target]=script[i++%script.length];apply({ts:Date.now()/1000,who,kind,text,target});lastEvent=Date.now();$('dot').classList.add('on')},2500);
+}
+poll();
+</script>
+</body>
+</html>
