@@ -152,7 +152,7 @@ function apply(ev){
     c.el.querySelector('.bub').textContent=c.now;
     c.acts.unshift(fmt(ev.ts)+' '+(ev.text||ev.kind));c.acts.length=Math.min(c.acts.length,12);
     c.wait=0;c.t=target(c);
-    if(ev.target&&C[ev.target]&&!old){const t=C[ev.target];t.busyUntil=busy;t.now='chiamato da '+NAMES[ev.who];t.el.querySelector('.bub').textContent=t.now;t.wait=0;t.t=target(t);beam(ev.who,ev.target)}
+    if(ev.target&&C[ev.target]&&!old){const t=C[ev.target];t.busyUntil=Math.max(busy,(ev.ts||now/1000)*1000+300000);t.now='chiamato da '+NAMES[ev.who];t.el.querySelector('.bub').textContent=t.now;t.wait=0;t.t=target(t);beam(ev.who,ev.target)}
   }
   if(feedEmpty){feedEl.textContent='';feedEmpty=false}
   const li=document.createElement('li');const tm=document.createElement('time');tm.textContent=fmt(ev.ts);const sp=document.createElement('span');const b=document.createElement('b');b.textContent=(NAMES[ev.who]||ev.who)+': ';sp.append(b,document.createTextNode(ev.text||ev.kind||''));li.append(tm,sp);feedEl.prepend(li);
